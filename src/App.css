@@ -664,6 +664,29 @@ body {
 }
 .hud-status::before { content: 'SYS//'; color: rgba(0, 240, 255, 0.3); }
 
+/* ——— Footer ——— */
+.site-footer {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  text-align: center;
+  padding: 0.6rem 1rem;
+  font-size: 0.55rem;
+  color: rgba(210, 210, 210, 0.35);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  pointer-events: none;
+  z-index: 10;
+  border-top: 1px solid var(--border-dim);
+}
+.site-footer-copy {
+  font-family: var(--font-mono);
+  font-size: 0.5rem;
+  margin-top: 0.15rem;
+  color: rgba(210, 210, 210, 0.18);
+}
+
 /* ——— HUD Side Panels ——— */
 .hud-side {
   position: fixed;

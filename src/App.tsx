@@ -156,6 +156,11 @@ export default function App() {
       <div className="hud-status">
         {state.options.length} NODES // {state.history.length} RUNS
       </div>
+
+      <footer className="site-footer">
+        <p>Designed &amp; Built by Jonas Chen</p>
+        <p className="site-footer-copy">&copy; {new Date().getFullYear()} &bull; All rights reserved.</p>
+      </footer>
     </>
   );
 }
