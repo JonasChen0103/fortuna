@@ -247,27 +247,28 @@ input { cursor: text; }
   background: rgba(0, 240, 255, 0.08);
 }
 
-.btn-clear {
+/* Clear All button inside settings panel */
+.panel-section-clear {
+  margin-top: auto;
+  padding: 1.25rem;
+}
+.btn-clear-all {
+  width: 100%;
   background: none;
-  border: 1px solid rgba(255, 42, 109, 0.3);
+  border: 1px solid rgba(255, 42, 109, 0.35);
   color: var(--magenta);
   font-family: var(--font-mono), var(--font-cjk);
-  font-size: 0.7rem;
-  letter-spacing: 0.15em;
-  padding: 0.35rem 0.8rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.2em;
+  padding: 0.6rem;
   cursor: pointer;
   border-radius: 0;
   text-transform: uppercase;
   transition: background 0.15s, border-color 0.15s;
-  flex-shrink: 0;
 }
-.btn-clear:hover:not(:disabled) {
+.btn-clear-all:hover {
   background: rgba(255, 42, 109, 0.1);
   border-color: var(--magenta);
-}
-.btn-clear:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
 }
 
 /* ——— Main Area ——— */

@@ -109,6 +109,13 @@ export function OptionEditor({ state, dispatch, onClose }: Props) {
             </ul>
           </div>
         )}
+
+        {/* Clear All */}
+        <div className="panel-section panel-section-clear">
+          <button className="btn-clear-all" onClick={() => { dispatch({ type: 'CLEAR_ALL' }); onClose(); }}>
+            {tr('clearAll', lang)}
+          </button>
+        </div>
       </div>
     </>
   );

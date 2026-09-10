@@ -68,13 +68,6 @@ export default function App() {
           <GlitchText text={state.title || tr('defaultTitle', state.lang)} />
         </div>
         <div className="top-bar-right">
-          <button
-            className="btn-clear"
-            onClick={() => dispatch({ type: 'CLEAR_ALL' })}
-            disabled={isAnimating}
-          >
-            {tr('clearAll', state.lang)}
-          </button>
           <button className="btn-icon" onClick={() => dispatch({ type: 'TOGGLE_LANG' })}>
             {state.lang === 'zh' ? 'EN' : '中'}
           </button>
