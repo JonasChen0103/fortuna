@@ -165,9 +165,14 @@ input { cursor: text; }
   .cockpit-readout { display: none; }
 
   /* Prevent title overlapping buttons on narrow screens */
+  /* Drop absolute positioning on mobile — let flexbox handle centering */
   .top-bar-title {
+    position: static;
+    transform: none;
     font-size: 1.1rem;
-    max-width: calc(100% - 180px);
+    flex: 1;
+    text-align: center;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
   }
