@@ -23,11 +23,24 @@ interface Props {
   disabled?: boolean;
 }
 
-// ponytail: single ring layout, O(n) per frame. Switch to spatial hash if 100+ nodes needed.
+/**
+ * Scattered layout — nodes placed with randomised offsets so the grid
+ * feels organic instead of a perfect ring. Uses a seeded approach based
+ * on count so the layout is stable per option-count (no jitter on re-render).
+ */
 function computePositions(count: number, cx: number, cy: number, radius: number): NodePos[] {
+  // Base angles evenly spaced, then jitter each node's angle and radius
+  // Seed-like determinism: same count → same layout
   return Array.from({ length: count }, (_, i) => {
-    const angle = (i / count) * Math.PI * 2 - Math.PI / 2;
-    return { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) };
+    const baseAngle = (i / count) * Math.PI * 2 - Math.PI / 2;
+    // Deterministic pseudo-random per index: sin-hash trick
+    const hash1 = Math.sin(i * 127.1 + count * 311.7) * 43758.5453;
+    const hash2 = Math.sin(i * 269.5 + count * 183.3) * 43758.5453;
+    const angleJitter = (hash1 - Math.floor(hash1) - 0.5) * (0.6 / Math.max(count, 3));
+    const radiusJitter = (hash2 - Math.floor(hash2) - 0.5) * 0.3;
+    const r = radius * (1 + radiusJitter);
+    const angle = baseAngle + angleJitter;
+    return { x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) };
   });
 }
 
