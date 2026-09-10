@@ -47,6 +47,18 @@ export default function App() {
       <CyberBackground />
       <div className="noise-overlay" />
 
+      {/* Cockpit viewport frame */}
+      <div className="cockpit-frame" aria-hidden="true">
+        <div className="cockpit-corner cockpit-tl" />
+        <div className="cockpit-corner cockpit-tr" />
+        <div className="cockpit-corner cockpit-bl" />
+        <div className="cockpit-corner cockpit-br" />
+        <div className="cockpit-crosshair" />
+        <div className="cockpit-scan" />
+        <div className="cockpit-readout cockpit-readout-tl">SYS.NAV // 07.7<br/>LAT 25.033°N<br/>LNG 121.565°E</div>
+        <div className="cockpit-readout cockpit-readout-br">HULL 98.2%<br/>PWR ████░ 82%<br/>NET UPLINK OK</div>
+      </div>
+
       <div className="top-bar">
         <div className="top-bar-left">
           <button className="btn-icon" onClick={() => setPanelOpen(true)} aria-label="Settings">
