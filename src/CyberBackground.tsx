@@ -53,6 +53,7 @@ export function CyberBackground() {
     let sparks: Spark[] = [];
     let debris: Debris[] = [];
     let nextMeteorAt = 800 + Math.random() * 1500;
+    let nextMegaAt = 8000 + Math.random() * 12000;
     let elapsed = 0;
 
     const resize = () => {
@@ -292,6 +293,22 @@ export function CyberBackground() {
       if (!reduced && elapsed > nextMeteorAt) {
         spawnMeteor();
         nextMeteorAt = elapsed + 2500 + Math.random() * 4000;
+      }
+
+      // Mega meteor — rare, huge, dramatic
+      if (!reduced && elapsed > nextMegaAt) {
+        const fromRight = Math.random() > 0.5;
+        meteors.push({
+          x: fromRight ? w * 1.1 : -w * 0.1,
+          y: -30,
+          vx: fromRight ? -(5 + Math.random() * 3) : (5 + Math.random() * 3),
+          vy: 4 + Math.random() * 3,
+          life: 0,
+          maxLife: 120 + Math.floor(Math.random() * 60),
+          color: METEOR_COLORS[Math.floor(Math.random() * METEOR_COLORS.length)],
+          width: 3 + Math.random() * 2,
+        });
+        nextMegaAt = elapsed + 15000 + Math.random() * 25000;
       }
 
       for (let i = meteors.length - 1; i >= 0; i--) {
