@@ -40,6 +40,7 @@ export function OptionEditor({ state, dispatch, onClose }: Props) {
             className="panel-input"
             value={state.title}
             onChange={e => dispatch({ type: 'SET_TITLE', title: e.target.value })}
+            maxLength={80}
           />
         </div>
 
@@ -52,6 +53,7 @@ export function OptionEditor({ state, dispatch, onClose }: Props) {
                 <input
                   value={opt.label}
                   onChange={e => dispatch({ type: 'EDIT_OPTION', id: opt.id, label: e.target.value })}
+                  maxLength={100}
                 />
                 <button
                   className="option-delete-btn"
@@ -70,6 +72,7 @@ export function OptionEditor({ state, dispatch, onClose }: Props) {
               onChange={e => setNewOption(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && addOption()}
               placeholder={tr('placeholder', lang)}
+              maxLength={100}
             />
             <button className="btn-small" onClick={addOption}>+</button>
           </div>
