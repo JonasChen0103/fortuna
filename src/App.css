@@ -177,6 +177,9 @@ input { cursor: text; }
     text-overflow: ellipsis;
   }
 
+  /* Hide HUD status so it doesn't overlap footer */
+  .hud-status { display: none; }
+
   /* Prevent mobile auto-zoom on input focus */
   .panel-input,
   .option-item input {
