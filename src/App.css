@@ -163,6 +163,20 @@ input { cursor: text; }
 @media (max-width: 768px) {
   .cockpit-corner { width: 45px; height: 45px; }
   .cockpit-readout { display: none; }
+
+  /* Prevent title overlapping buttons on narrow screens */
+  .top-bar-title {
+    font-size: 1.1rem;
+    max-width: calc(100% - 180px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Prevent mobile auto-zoom on input focus */
+  .panel-input,
+  .option-item input {
+    font-size: 16px;
+  }
 }
 
 /* ——— Top Bar ——— */
