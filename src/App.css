@@ -13,7 +13,8 @@
   --red: #ff4a3d;
   --yellow: #fcee0a;
   --c: var(--cyan);
-  --font-cjk: 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif;
+  /* Chinese is set in a Ming (serif) face, like the plates on old instruments; Latin stays Rajdhani */
+  --font-cjk: 'Noto Serif TC', 'Songti TC', 'Source Han Serif TC', 'PMingLiU', serif;
   --font-display: 'Rajdhani', var(--font-cjk);
   --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace, var(--font-cjk);
   --cut-node: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
@@ -170,18 +171,12 @@ ol, ul { list-style: none; }
   font: inherit; /* it's the h1; sizes come from the parts below */
   white-space: nowrap;
 }
-.brand b { font-size: 1.2rem; font-weight: 700; letter-spacing: 0.1em; }
-.brand span {
-  font-family: var(--font-mono);
-  font-size: 0.56rem;
-  letter-spacing: 0.24em;
-  color: var(--ink-faint);
-}
+.brand b { font-size: 1.2rem; font-weight: 700; letter-spacing: 0.24em; }
 .nameplate {
   min-width: min(15rem, 100%);
   padding: 0.3rem 1.2rem 0.3rem 1.5rem;
   font-size: 1.2rem;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.3;
   letter-spacing: 0.3em;
   text-align: center;
@@ -577,7 +572,7 @@ ol, ul { list-style: none; }
 .result-name {
   max-width: 100%;
   font-size: clamp(2rem, 11cqw, 4.6rem);
-  font-weight: 700;
+  font-weight: 900;
   line-height: 1.15;
   letter-spacing: 0.02em;
   color: var(--yellow);
@@ -723,7 +718,7 @@ ol, ul { list-style: none; }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -3px 0 rgba(0, 0, 0, 0.18), 0 4px 0 #575100, 0 7px 10px rgba(0, 0, 0, 0.6);
   color: #0a0a0f;
   font-size: 1.35rem;
-  font-weight: 700;
+  font-weight: 900; /* Rajdhani tops out at 700; this is for the Chinese label */
   line-height: 1.2;
   letter-spacing: 0.26em;
   text-indent: 0.26em; /* balance the trailing tracking */
@@ -1048,6 +1043,17 @@ ol, ul { list-style: none; }
   opacity: 0.65;
 }
 
+/* Ming strokes get thin at caption sizes: Chinese captions run a little larger and heavier than the Latin ones */
+.lcd dt:lang(zh-Hant),
+.sys-row span:lang(zh-Hant),
+.list-empty:lang(zh-Hant),
+.empty-msg:lang(zh-Hant) { font-weight: 700; letter-spacing: 0.1em; }
+.lcd dt:lang(zh-Hant),
+.sys-row span:lang(zh-Hant),
+.list-empty:lang(zh-Hant) { font-size: 0.74rem; }
+.field-label:lang(zh-Hant),
+.switch-label:lang(zh-Hant) { font-weight: 700; }
+
 /* ——— Narrow screens: one scrolling column, launch deck pinned to the bottom ——— */
 @media (max-width: 1099px) {
   body { overflow: auto; }
@@ -1064,7 +1070,7 @@ ol, ul { list-style: none; }
       / minmax(0, 1fr);
   }
   .top { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.6rem; padding-left: 0.9rem; }
-  .brand span, .lamps, .clock { display: none; }
+  .lamps, .clock { display: none; }
   /* No room for the name here, but keep it for screen readers */
   .brand b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .nameplate { min-width: 0; font-size: 1.05rem; letter-spacing: 0.22em; padding: 0.3rem 0.6rem 0.3rem 0.8rem; }

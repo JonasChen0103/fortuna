@@ -1,53 +1,41 @@
-# 天選號 | 線上抽籤工具
+# Fortuna
 
-Cyberpunk 風格的線上抽籤工具，靈感來自 Cyberpunk 2077 的 Breach Protocol。
+太空船操控台風格的線上抽籤工具：輸入選項、按下啟動，由加密亂數抽出一個。靈感來自 Cyberpunk 2077 的 Breach Protocol。
 
-## Features
+**<https://pick.jonasblue.me>**
 
-- **Breach Protocol 動畫** — 節點網路上的電流脈衝動畫，約 2 秒逐步收斂到隨機結果（`BREACH_MS` 可調）
-- **自動排版** — 選項多時自動排成多層同心環，200 個選項也不重疊
-- **鍵盤操作** — `Space` 啟動抽選、`Esc` 關閉結果
-- **加密公平隨機** — 使用 `crypto.getRandomValues()` + rejection sampling，無 modulo bias
-- **自訂標題與選項** — 自由編輯抽籤主題和所有選項
-- **抽後移除/保留** — 可切換抽到後是否移除該選項
-- **中英雙語** — 繁體中文 / English 一鍵切換
-- **狀態持久化** — localStorage 自動儲存，重新整理不遺失
-- **太空船操控台 UI** — 整個畫面就是一座艦橋操作台：舷窗、目標清單、執行紀錄、系統讀數、發射鍵與模式開關都是常駐模組，各子系統以顏色區分
-- **讀數都是真的** — 中選率、執行次數、狀態燈號、時鐘，以及與抽選同源的 CSPRNG 即時取樣
-- **零額外依賴** — 僅 React 19 + TypeScript，視覺效果全靠 CSS + Canvas
+![Fortuna 的操作台畫面](public/og.jpg)
 
-## Tech Stack
+這是我自己做來用的個人專案，原始碼放在這裡供參考。
 
-- Vite + React 19 + TypeScript
-- Canvas API（舷窗外的太空場景 + 節點連線動畫）
-- CSS grid / container queries / clip-path（操作台版面、六角節點）
-- Google Fonts — Rajdhani、JetBrains Mono
+## 功能
 
-## Development
+- **公平的隨機** — 用 `crypto.getRandomValues()` 加 rejection sampling 抽選，沒有 modulo bias
+- **抽選動畫** — 脈衝在節點之間跳躍，約 2 秒收斂到結果
+- **最多 200 個選項** — 選項多時自動排成多層同心環，不會重疊
+- **抽後移除** — 可切換抽中的選項要保留還是移除
+- **紀錄與儲存** — 每次結果都留在執行紀錄裡；選項和設定存在瀏覽器的 localStorage
+- **中英雙語**，以及鍵盤操作：`Space` 啟動、`Esc` 關閉結果
+- **面板上的讀數是真的** — 中選率、執行次數、狀態燈號、時鐘，還有與抽選同源的亂數即時取樣
+
+## 技術
+
+- Vite + React 19 + TypeScript，沒有其他執行期相依套件
+- Canvas：舷窗外的太空場景、節點之間的連線動畫
+- CSS grid / container queries / clip-path：操作台版面和六角節點
+- 字體：Rajdhani、JetBrains Mono（Google Fonts）
+
+## 本機開發
 
 ```bash
 npm install
-npm run dev
+npm run dev      # 開發伺服器
+npm run build    # 輸出到 dist/
+npm run lint
 ```
 
-版面檢查（需先啟動 dev server 並安裝 Chrome）：在多種視窗寬度 × 中英文 × 各狀態下，找出被裁切、被遮擋或跑出畫面的文字與按鍵。
-
-```bash
-npm run audit:layout
-```
-
-## Build & Deploy
-
-```bash
-npm run build   # output → dist/
-```
-
-部署到 Cloudflare Pages：
-
-1. 連結 GitHub repo
-2. Build command: `npm run build`
-3. Output directory: `dist`
+`npm run audit:layout` 會在多種視窗寬度 × 中英文 × 各狀態下，找出被裁切、被遮擋或跑出畫面的文字與按鍵（需先啟動開發伺服器並安裝 Chrome）。
 
 ## License
 
-© 2026 Jonas Chen. All rights reserved.
+[MIT](LICENSE) © 2026 Jonas Chen

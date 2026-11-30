@@ -77,8 +77,7 @@ export default function App() {
         {/* The site name is the page's h1; the nameplate shows the user's own title for this draw */}
         <h1 className="brand">
           <img src="/favicon.svg" width="24" height="24" alt="" />
-          <b>天選號</b>
-          <span>FORTUNA</span>
+          <b>FORTUNA</b>
         </h1>
         <h2 className="nameplate screen" style={tone('yellow')}>
           <GlitchText text={state.title || T('defaultTitle')} />
