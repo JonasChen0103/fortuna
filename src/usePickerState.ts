@@ -87,8 +87,6 @@ function reducer(state: PickerState, action: PickerAction): PickerState {
       return { ...state, history: [] };
     case 'CLEAR_ALL':
       return { ...state, title: '', options: [], history: [] };
-    case 'SET_OPTIONS':
-      return { ...state, options: action.options };
     default:
       return state;
   }
@@ -98,7 +96,9 @@ export function usePickerState() {
   const [state, dispatch] = useReducer(reducer, undefined, loadState);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch { /* storage full or blocked — keep running in-memory */ }
   }, [state]);
 
   return [state, dispatch] as const;

@@ -25,5 +25,4 @@ export type PickerAction =
   | { type: 'TOGGLE_LANG' }
   | { type: 'PICK_COMPLETE'; label: string; removeId?: string }
   | { type: 'CLEAR_HISTORY' }
-  | { type: 'CLEAR_ALL' }
-  | { type: 'SET_OPTIONS'; options: PickerOption[] };
+  | { type: 'CLEAR_ALL' };

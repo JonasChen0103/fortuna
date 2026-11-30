@@ -1,66 +1,110 @@
-import { useRef, useEffect, useCallback, useImperativeHandle, forwardRef, useState } from 'react';
+import { useRef, useEffect, useImperativeHandle, useState, type Ref } from 'react';
 import type { PickerOption } from './types';
+
+/** Total breach animation length in ms. Hops decelerate toward the end. */
+const BREACH_MS = 2000;
+const IDLE_EDGE_ALPHA = 0.22;
 
 interface NodePos {
   x: number;
   y: number;
 }
 
-interface BreachState {
-  path: number[];
-  segmentIndex: number;
-  startTime: number;
-  winnerId: string;
+interface Layout {
+  size: number;
+  pos: NodePos[];
+  edges: [number, number][];
+  d: number; // node diameter
+  hole: number; // free radius in the centre, for the readout
 }
 
+const EMPTY: Layout = { size: 0, pos: [], edges: [], d: 0, hole: 0 };
+
 export interface NodeGridHandle {
-  startBreach: () => string | null; // returns winner id, or null if <2 options
+  startBreach: () => void;
 }
 
 interface Props {
   options: PickerOption[];
   onBreachComplete: (winnerId: string) => void;
-  disabled?: boolean;
+  ref: Ref<NodeGridHandle>;
 }
 
-function computePositions(count: number, cx: number, cy: number, radius: number): NodePos[] {
-  return Array.from({ length: count }, (_, i) => {
-    const angle = (i / count) * Math.PI * 2 - Math.PI / 2;
-    return { x: Math.round(cx + radius * Math.cos(angle)), y: Math.round(cy + radius * Math.sin(angle)) };
-  });
-}
+/**
+ * Concentric rings, outermost first. Picks the largest node diameter whose rings
+ * hold all n nodes while keeping the centre clear for the readout.
+ */
+function computeLayout(n: number, size: number): Layout {
+  if (n < 1 || size < 50) return EMPTY;
+  const dMax = Math.min(n <= 6 ? 104 : n <= 12 ? 88 : 72, size * 0.2);
 
-function generateEdges(n: number): [number, number][] {
-  const edges: [number, number][] = [];
-  const seen = new Set<string>();
-  const add = (a: number, b: number) => {
-    const key = `${Math.min(a, b)}-${Math.max(a, b)}`;
-    if (!seen.has(key)) { seen.add(key); edges.push([a, b]); }
-  };
-  for (let i = 0; i < n; i++) {
-    add(i, (i + 1) % n); // ring
-    if (n > 4) add(i, (i + Math.floor(n / 3)) % n); // cross
-    if (n > 8) add(i, (i + Math.floor(n / 2)) % n); // extra cross for density
-  }
-  return edges;
-}
-
-function generatePath(nodeCount: number, winnerIndex: number): number[] {
-  const totalHops = 18 + Math.floor(Math.random() * 8);
-  const path: number[] = [];
-  let current = Math.floor(Math.random() * nodeCount);
-  path.push(current);
-  for (let i = 1; i < totalHops; i++) {
-    if (i === totalHops - 1) {
-      path.push(winnerIndex);
-    } else {
-      let next: number;
-      do { next = Math.floor(Math.random() * nodeCount); } while (next === current);
-      path.push(next);
-      current = next;
+  // [radius, capacity] per ring at diameter d, or null if n nodes don't fit.
+  const ringsAt = (d: number, maxRings: number) => {
+    const rings: [number, number][] = [];
+    let total = 0;
+    for (let r = size / 2 - d * 0.6; total < n && rings.length < maxRings && r >= size * 0.22; r -= d * 1.08) {
+      const cap = Math.floor((2 * Math.PI * r) / (d * 1.08));
+      rings.push([r, cap]);
+      total += cap;
     }
+    // ponytail: below 10px we stop shrinking and let nodes overlap (only hit with ~200 options on a phone)
+    return total >= n || d <= 10 ? rings : null;
+  };
+
+  // Prefer a single ring unless that shrinks the nodes by more than a quarter.
+  let d = dMax;
+  let rings = ringsAt(d, 1);
+  while (!rings && d - 2 >= dMax * 0.75) rings = ringsAt((d -= 2), 1);
+  if (!rings) rings = ringsAt((d = dMax), Infinity);
+  while (!rings) rings = ringsAt((d -= 2), Infinity);
+
+  // Spread nodes across rings in proportion to capacity.
+  const totalCap = rings.reduce((s, [, c]) => s + c, 0);
+  const counts = rings.map(([, c]) => Math.floor((n * c) / totalCap));
+  for (let k = 0, left = n - counts.reduce((a, b) => a + b, 0); left > 0; left--, k++) counts[k % counts.length]++;
+
+  const c = size / 2;
+  const pos = rings.flatMap(([r], k) =>
+    Array.from({ length: counts[k] }, (_, i) => {
+      const a = ((i + (k % 2) / 2) / counts[k]) * Math.PI * 2 - Math.PI / 2;
+      return { x: Math.round(c + r * Math.cos(a)), y: Math.round(c + r * Math.sin(a)) };
+    }),
+  );
+
+  const edges: [number, number][] = [];
+  let base = 0;
+  counts.forEach((cnt, k) => {
+    const next = base + cnt;
+    for (let i = 0; i < cnt; i++) {
+      if (i + 1 < cnt || cnt > 2) edges.push([base + i, base + ((i + 1) % cnt)]); // ring
+      if (counts.length === 1 && cnt > 4) edges.push([base + i, base + ((i + Math.max(2, Math.floor(cnt / 3))) % cnt)]); // star chords
+      if (k + 1 < counts.length && counts[k + 1]) edges.push([base + i, next + (Math.round((i / cnt) * counts[k + 1]) % counts[k + 1])]); // spoke inward
+    }
+    base = next;
+  });
+
+  return { size, pos, edges, d, hole: rings[rings.length - 1][0] - d / 2 };
+}
+
+function generatePath(n: number, winner: number): number[] {
+  const hops = 10 + Math.floor(Math.random() * 4);
+  const path = [Math.floor(Math.random() * n)];
+  while (path.length < hops) {
+    let next: number;
+    do { next = Math.floor(Math.random() * n); } while (next === path[path.length - 1]);
+    path.push(next);
   }
+  if (path[path.length - 1] === winner) path.pop(); // final hop must actually travel
+  path.push(winner);
   return path;
+}
+
+/** Cumulative end time of each hop; later hops take up to ~5x longer, total = BREACH_MS. */
+function hopEnds(hops: number): number[] {
+  const weights = Array.from({ length: hops }, (_, i) => 1 + 4 * (i / hops) ** 2);
+  const total = weights.reduce((a, b) => a + b, 0);
+  let acc = 0;
+  return weights.map(w => (acc += (w / total) * BREACH_MS));
 }
 
 /** Unbiased uniform pick via rejection sampling on crypto RNG. */
@@ -73,279 +117,159 @@ function pickWinner(count: number): number {
   return arr[0] % count;
 }
 
-export const NodeGrid = forwardRef<NodeGridHandle, Props>(function NodeGrid(
-  { options, onBreachComplete },
-  ref,
-) {
+function drawEdges(ctx: CanvasRenderingContext2D, { size, pos, edges }: Layout, alpha: number) {
+  ctx.clearRect(0, 0, size, size);
+  ctx.beginPath();
+  for (const [a, b] of edges) {
+    ctx.moveTo(pos[a].x, pos[a].y);
+    ctx.lineTo(pos[b].x, pos[b].y);
+  }
+  ctx.strokeStyle = `rgba(53, 232, 255, ${alpha})`;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+export function NodeGrid({ options, onBreachComplete, ref }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const breachRef = useRef<BreachState | null>(null);
-  const rafRef = useRef(0);
-  const edgesRef = useRef<[number, number][]>([]);
-  const sizeRef = useRef({ w: 0, h: 0 });
-  const visitingRef = useRef<Set<number>>(new Set());
-  const positionsRef = useRef<NodePos[]>([]);
+  const layoutRef = useRef(EMPTY);
+  const rafRef = useRef(0); // non-zero while a breach is running
 
-  const [positions, setPositions] = useState<NodePos[]>([]);
-  const [visitingSet, setVisitingSet] = useState<Set<number>>(new Set());
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-  const [isAnimating, setIsAnimating] = useState(false);
+  const [layout, setLayout] = useState(EMPTY);
+  const [active, setActive] = useState<number | null>(null);
+  const [winner, setWinner] = useState<PickerOption | null>(null);
 
-  // Compute layout
+  // Layout: recompute on option count or container size change.
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const update = () => {
-      const rect = container.getBoundingClientRect();
-      const w = rect.width;
-      const h = rect.height;
-      sizeRef.current = { w, h };
-
-      const canvas = canvasRef.current;
-      if (canvas) {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        canvas.width = w * dpr;
-        canvas.height = h * dpr;
-        const ctx = canvas.getContext('2d');
-        if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      }
-
-      const cx = w / 2;
-      const cy = h / 2;
-      const n = options.length;
-      // Scale node size and radius with option count
-      const radius = Math.min(w, h) * (n <= 6 ? 0.35 : n <= 12 ? 0.38 : 0.4);
-      const newPositions = computePositions(n, cx, cy, radius);
-      positionsRef.current = newPositions;
-      setPositions(newPositions);
-      edgesRef.current = generateEdges(n);
-    };
-
-    update();
-    const ro = new ResizeObserver(update);
+    const container = containerRef.current!;
+    const canvas = canvasRef.current!;
+    const ctx = canvas.getContext('2d')!;
+    // ResizeObserver also fires once on observe(), which does the initial layout.
+    const ro = new ResizeObserver(() => {
+      const size = container.clientWidth;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = canvas.height = size * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const next = computeLayout(options.length, size);
+      layoutRef.current = next;
+      setLayout(next);
+      if (!rafRef.current) drawEdges(ctx, next, IDLE_EDGE_ALPHA);
+    });
     ro.observe(container);
     return () => ro.disconnect();
   }, [options.length]);
 
-  // Idle canvas animation (pulsing edges)
-  useEffect(() => {
-    if (isAnimating) return; // breach animation takes over
-
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    let raf = 0;
-    const draw = (t: number) => {
-      const { w, h } = sizeRef.current;
-      ctx.clearRect(0, 0, w, h);
-      const positions = positionsRef.current;
-      const edges = edgesRef.current;
-
-      if (positions.length < 2) { raf = requestAnimationFrame(draw); return; }
-
-      const pulse = 0.5 + 0.5 * Math.sin(t * 0.0012);
-
-      for (const [a, b] of edges) {
-        const pa = positions[a], pb = positions[b];
-        if (!pa || !pb) continue;
-        ctx.beginPath();
-        ctx.moveTo(pa.x, pa.y);
-        ctx.lineTo(pb.x, pb.y);
-        ctx.strokeStyle = `rgba(0, 240, 255, ${0.05 + 0.03 * pulse})`;
-        ctx.lineWidth = 0.8;
-        ctx.shadowBlur = 3;
-        ctx.shadowColor = 'rgba(0, 240, 255, 0.2)';
-        ctx.stroke();
-      }
-
-      // Draw subtle hex outlines around each node position (HUD decoration)
-      for (const p of positions) {
-        if (!p) continue;
-        const s = 6;
-        ctx.beginPath();
-        for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * Math.PI * 2 - Math.PI / 6;
-          const method = i === 0 ? 'moveTo' : 'lineTo';
-          ctx[method](p.x + s * Math.cos(a), p.y + s * Math.sin(a));
-        }
-        ctx.closePath();
-        ctx.strokeStyle = `rgba(0, 240, 255, ${0.08 + 0.04 * pulse})`;
-        ctx.lineWidth = 0.5;
-        ctx.stroke();
-      }
-      ctx.shadowBlur = 0;
-
-      raf = requestAnimationFrame(draw);
-    };
-
-    raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
-  }, [isAnimating, options.length]);
-
-  // Breach animation
-  const runBreach = useCallback((breach: BreachState) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const positions = positionsRef.current;
-    const edges = edgesRef.current;
-    const totalSegments = breach.path.length - 1;
-    const BASE_DURATION = 60; // ms per segment at fastest
-
-    let currentSegment = 0;
-    let segmentStart = performance.now();
-
-    const animate = (now: number) => {
-      if (currentSegment >= totalSegments) {
-        // Animation complete
-        setSelectedIndex(breach.path[totalSegments]);
-        setIsAnimating(false);
-        onBreachComplete(breach.winnerId);
-        return;
-      }
-
-      const { w, h } = sizeRef.current;
-      const globalProgress = currentSegment / totalSegments;
-      const segmentDuration = BASE_DURATION * (1 + globalProgress * 5);
-      const segmentProgress = Math.min(1, (now - segmentStart) / segmentDuration);
-
-      const fromIdx = breach.path[currentSegment];
-      const toIdx = breach.path[currentSegment + 1];
-      const from = positions[fromIdx];
-      const to = positions[toIdx];
-
-      if (!from || !to) return;
-
-      const px = from.x + (to.x - from.x) * segmentProgress;
-      const py = from.y + (to.y - from.y) * segmentProgress;
-
-      // Draw
-      ctx.clearRect(0, 0, w, h);
-
-      // All edges dim
-      for (const [a, b] of edges) {
-        const pa = positions[a], pb = positions[b];
-        if (!pa || !pb) continue;
-        ctx.beginPath();
-        ctx.moveTo(pa.x, pa.y);
-        ctx.lineTo(pb.x, pb.y);
-        ctx.strokeStyle = 'rgba(0, 255, 240, 0.06)';
-        ctx.lineWidth = 1;
-        ctx.shadowBlur = 0;
-        ctx.stroke();
-      }
-
-      // Color shifts from cyan to yellow near the end
-      const isNearEnd = globalProgress > 0.8;
-      const trailColor = isNearEnd ? '249, 233, 0' : '0, 240, 255';
-      const headColor = isNearEnd ? '#f9e900' : '#00f0ff';
-
-      // Active edge with gradient trail
-      const grad = ctx.createLinearGradient(from.x, from.y, px, py);
-      grad.addColorStop(0, `rgba(${trailColor}, 0)`);
-      grad.addColorStop(0.6, `rgba(${trailColor}, 0.35)`);
-      grad.addColorStop(1, `rgba(${trailColor}, 0.95)`);
-      ctx.beginPath();
-      ctx.moveTo(from.x, from.y);
-      ctx.lineTo(px, py);
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = 2;
-      ctx.shadowBlur = 15;
-      ctx.shadowColor = `rgba(${trailColor}, 0.7)`;
-      ctx.stroke();
-
-      // Pulse head
-      ctx.beginPath();
-      ctx.arc(px, py, 4, 0, Math.PI * 2);
-      ctx.fillStyle = headColor;
-      ctx.shadowBlur = 20;
-      ctx.shadowColor = headColor;
-      ctx.fill();
-      ctx.shadowBlur = 0;
-
-      // Advance segment
-      if (segmentProgress >= 1) {
-        currentSegment++;
-        segmentStart = now;
-
-        // Mark visited node
-        const arrivedIdx = toIdx;
-        visitingRef.current.add(arrivedIdx);
-        setVisitingSet(new Set(visitingRef.current));
-
-        // Clear visit highlight after 200ms
-        setTimeout(() => {
-          visitingRef.current.delete(arrivedIdx);
-          setVisitingSet(new Set(visitingRef.current));
-        }, 200);
-      }
-
-      rafRef.current = requestAnimationFrame(animate);
-    };
-
-    rafRef.current = requestAnimationFrame(animate);
-  }, [onBreachComplete]);
+  useEffect(() => () => cancelAnimationFrame(rafRef.current), []);
 
   useImperativeHandle(ref, () => ({
     startBreach() {
-      if (options.length < 2) return null;
-      const winnerIndex = pickWinner(options.length);
-      const winnerId = options[winnerIndex].id;
-      const path = generatePath(options.length, winnerIndex);
+      const n = options.length;
+      const ctx = canvasRef.current?.getContext('2d');
+      if (n < 2 || rafRef.current || !ctx) return;
 
-      setSelectedIndex(null);
-      setVisitingSet(new Set());
-      visitingRef.current.clear();
-      setIsAnimating(true);
+      const win = pickWinner(n);
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const path = reduced ? [win] : generatePath(n, win);
+      const ends = hopEnds(path.length - 1);
+      setWinner(null);
+      setActive(path[0]);
 
-      const breach: BreachState = {
-        path,
-        segmentIndex: 0,
-        startTime: performance.now(),
-        winnerId,
+      let start = 0;
+      let seg = 0; // travelling from path[seg] to path[seg + 1]
+      const frame = (now: number) => {
+        start ||= now;
+        const t = now - start;
+        const prevSeg = seg;
+        while (seg < ends.length && t >= ends[seg]) seg++;
+        if (seg !== prevSeg) setActive(path[seg]);
+
+        const L = layoutRef.current;
+        if (seg >= ends.length) {
+          rafRef.current = 0;
+          drawEdges(ctx, L, IDLE_EDGE_ALPHA);
+          setActive(null);
+          setWinner(options[win]);
+          onBreachComplete(options[win].id);
+          return;
+        }
+        rafRef.current = requestAnimationFrame(frame);
+
+        const from = L.pos[path[seg]];
+        const to = L.pos[path[seg + 1]];
+        if (!from || !to) return; // layout mid-resize; next frame catches up
+        const segStart = seg ? ends[seg - 1] : 0;
+        const p = (t - segStart) / (ends[seg] - segStart);
+        const x = from.x + (to.x - from.x) * p;
+        const y = from.y + (to.y - from.y) * p;
+
+        drawEdges(ctx, L, 0.07);
+        // Magenta while scanning, yellow on the final two hops.
+        const rgb = seg >= ends.length - 2 ? '252, 238, 10' : '255, 62, 165';
+        ctx.lineWidth = 1.5;
+
+        const prev = L.pos[path[seg - 1]];
+        if (prev) { // previous hop fades out
+          ctx.beginPath();
+          ctx.moveTo(prev.x, prev.y);
+          ctx.lineTo(from.x, from.y);
+          ctx.strokeStyle = `rgba(${rgb}, ${0.35 * (1 - p)})`;
+          ctx.stroke();
+        }
+
+        const grad = ctx.createLinearGradient(from.x, from.y, x, y);
+        grad.addColorStop(0, `rgba(${rgb}, 0.1)`);
+        grad.addColorStop(1, `rgba(${rgb}, 0.95)`);
+        ctx.shadowColor = `rgba(${rgb}, 0.8)`;
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.moveTo(from.x, from.y);
+        ctx.lineTo(x, y);
+        ctx.strokeStyle = grad;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(x, y, 3, 0, Math.PI * 2);
+        ctx.fillStyle = `rgb(${rgb})`;
+        ctx.fill();
+        ctx.shadowBlur = 0;
       };
-      breachRef.current = breach;
-
-      // Defer to next frame so isAnimating state propagates
-      requestAnimationFrame(() => runBreach(breach));
-
-      return winnerId;
+      rafRef.current = requestAnimationFrame(frame);
     },
-  }), [options, runBreach]);
+  }));
 
-  // Cleanup on unmount
-  useEffect(() => () => cancelAnimationFrame(rafRef.current), []);
-
-  const nodeSize = options.length <= 6 ? 100 : options.length <= 12 ? 80 : 62;
+  const { d, hole } = layout;
+  const core = Math.min(hole * 1.5, 300);
+  const scanning = active !== null ? options[active] : null;
+  const coreState = scanning ? 'scanning' : winner ? 'locked' : 'idle';
 
   return (
     <div ref={containerRef} className="node-grid-container">
       <canvas ref={canvasRef} className="node-grid-canvas" />
-      {positions.map((pos, i) => {
+      {core > 0 && (
+        <div className="grid-core" data-state={coreState} style={{ width: core, height: core }} aria-hidden="true">
+          <div className={scanning || winner ? 'grid-core-label' : 'grid-core-count'}>
+            {scanning?.label ?? winner?.label ?? String(options.length).padStart(2, '0')}
+          </div>
+          <div className="grid-core-caption">{scanning ? 'SCANNING' : winner ? 'LOCKED' : 'NODES ONLINE'}</div>
+        </div>
+      )}
+      {layout.pos.map((pos, i) => {
         const opt = options[i];
         if (!opt) return null;
-        const isVisiting = visitingSet.has(i);
-        const isSelected = selectedIndex === i;
+        const state = active === i ? 'active' : winner?.id === opt.id ? 'selected' : undefined;
         return (
           <div
             key={opt.id}
-            className={`node${isVisiting ? ' node-visiting' : ''}${isSelected ? ' node-selected' : ''}`}
-            style={{
-              left: pos.x,
-              top: pos.y,
-              width: nodeSize,
-              height: nodeSize,
-            }}
+            className="node"
+            data-state={state}
+            title={opt.label}
+            style={{ left: pos.x, top: pos.y, width: d, height: d, fontSize: Math.max(9, Math.min(17, d * 0.18)) }}
           >
-            {opt.label}
+            {d >= 80 && <small>{String(i + 1).padStart(2, '0')}</small>}
+            <span>{opt.label}</span>
           </div>
         );
       })}
     </div>
   );
-});
+}

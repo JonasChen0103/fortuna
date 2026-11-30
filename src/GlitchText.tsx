@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-const GLYPHS = '!<>-_\\/[]{}=+*^?#@$%ヲアイウエオ01';
+const GLYPHS = '01<>-_\\/=+#';
 
 const scramble = (text: string) =>
   text.split('').map(c => (c === ' ' ? ' ' : GLYPHS[Math.floor(Math.random() * GLYPHS.length)])).join('');
@@ -12,20 +12,16 @@ interface Props {
 }
 
 export function GlitchText({ text, delay = 0, className }: Props) {
-  const [display, setDisplay] = useState(() =>
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches ? text : scramble(text),
-  );
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const [display, setDisplay] = useState(() => scramble(text));
 
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setDisplay(text);
-      return;
-    }
+    if (reduced) return;
     let raf = 0;
     let frame = 0;
     const queue = text.split('').map((ch, i) => {
-      const start = i * 2 + Math.random() * 8;
-      return { ch, start, end: start + 16 + Math.random() * 16 };
+      const start = i + Math.random() * 4;
+      return { ch, start, end: start + 8 + Math.random() * 10 };
     });
     const timer = window.setTimeout(() => {
       const step = () => {
@@ -49,7 +45,7 @@ export function GlitchText({ text, delay = 0, className }: Props) {
       clearTimeout(timer);
       cancelAnimationFrame(raf);
     };
-  }, [text, delay]);
+  }, [text, delay, reduced]);
 
-  return <span className={className}>{display}</span>;
+  return <span className={className}>{reduced ? text : display}</span>;
 }

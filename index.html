@@ -2,19 +2,68 @@
 <html lang="zh-Hant">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='50,5 93,27.5 93,72.5 50,95 7,72.5 7,27.5' fill='%230a0a0f' stroke='%2300f0ff' stroke-width='5'/><polygon points='55,22 35,52 48,52 42,78 68,45 52,45 55,22' fill='%23f9e900'/></svg>" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>天選號 | 線上抽籤工具</title>
+    <meta name="description" content="天選號是免費的線上抽籤工具：輸入選項、按下啟動，隨機抽出一個。使用瀏覽器加密亂數確保公平，可設定抽後移除並保留紀錄，支援中英文，免安裝、免註冊。" />
+    <meta name="theme-color" content="#07090d" />
+    <!-- The .tw domain (punycode below) is the primary address; the other domain serves the same build and defers to it -->
+    <link rel="canonical" href="https://xn--f1u.tw/" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="天選號" />
+    <meta property="og:locale" content="zh_TW" />
+    <meta property="og:url" content="https://xn--f1u.tw/" />
+    <meta property="og:title" content="天選號 | 線上抽籤工具" />
+    <meta property="og:description" content="輸入選項、按下啟動，隨機抽出一個。加密亂數確保公平，可抽後移除，免安裝、免註冊。" />
+    <meta property="og:image" content="https://xn--f1u.tw/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="天選號的操作台畫面：中央是選項節點，下方是啟動鍵" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet" />
-    <meta name="description" content="免費線上抽籤工具，Cyberpunk 風格隨機抽選器。支援自訂選項、中英雙語、加密公平隨機。Free online random picker with cyberpunk breach protocol animation." />
-    <meta property="og:title" content="揪 Pick — 線上抽籤工具 | Cyberpunk Random Picker" />
-    <meta property="og:description" content="Cyberpunk 風格隨機抽選器，加密公平隨機，支援自訂選項與中英雙語。" />
-    <meta name="keywords" content="抽籤,隨機,抽獎,random picker,lottery,cyberpunk,線上抽籤工具" />
-    <title>揪 Pick — 線上抽籤工具 | Cyberpunk Random Picker</title>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
+
+    <!-- Structured data. A JSON-LD block is data, not script, so the script-src CSP does not apply to it. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "天選號",
+        "alternateName": "Tianxuan",
+        "url": "https://xn--f1u.tw/",
+        "image": "https://xn--f1u.tw/og.jpg",
+        "description": "免費的線上抽籤工具：輸入選項、按下啟動，隨機抽出一個。使用瀏覽器加密亂數確保公平，可設定抽後移除並保留紀錄。",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript",
+        "inLanguage": ["zh-Hant", "en"],
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "TWD" },
+        "author": { "@type": "Person", "name": "Jonas Chen" }
+      }
+    </script>
   </head>
-  <body>
-    <div id="root"></div>
+  <body style="background: #07090c">
+    <div id="root">
+      <!-- Static copy for crawlers that don't run JavaScript, and for the moment before the app boots.
+           React replaces everything inside #root on mount. -->
+      <main style="max-width: 34rem; margin: 18vh auto 0; padding: 0 1.5rem; color: #cdd6de; font-family: sans-serif; line-height: 1.8">
+        <h1 style="font-size: 1.5rem">天選號 | 線上抽籤工具</h1>
+        <p>免費的線上隨機抽籤、抽獎工具。輸入選項後按下啟動，就會隨機抽出一個，適合決定午餐吃什麼、分組、抽獎或點名。</p>
+        <ul>
+          <li>使用瀏覽器的加密亂數（crypto.getRandomValues）抽選，每個選項機率相同</li>
+          <li>可設定抽中後移除，並保留每次的抽選紀錄</li>
+          <li>選項與設定存在自己的瀏覽器，免安裝、免註冊</li>
+          <li>支援繁體中文與 English</li>
+        </ul>
+        <noscript><p>這個工具需要啟用 JavaScript 才能使用。</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

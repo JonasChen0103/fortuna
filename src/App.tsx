@@ -1,170 +1,226 @@
-import { useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import './App.css';
 import { usePickerState } from './usePickerState';
 import { CyberBackground } from './CyberBackground';
 import { GlitchText } from './GlitchText';
 import { NodeGrid, type NodeGridHandle } from './NodeGrid';
-import { OptionEditor } from './OptionEditor';
-import { tr } from './i18n';
+import { Manifest } from './Manifest';
+import { Clock, EntropyFeed } from './Readouts';
+import { tr, formatTime, type TrKey } from './i18n';
+
+/** How long the winning node stays lit before the result opens. */
+const RESULT_HOLD_MS = 300;
+
+/** Each subsystem gets its own colour, set as --c on the element. */
+const tone = (name: string) => ({ '--c': `var(--${name})` }) as CSSProperties;
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+function ModHead({ code, title, children }: { code: string; title: string; children?: ReactNode }) {
+  return (
+    <div className="mod-head">
+      <i className="led" />
+      <span className="mod-code">{code}</span>
+      <h2 className="mod-title">{title}</h2>
+      {children}
+    </div>
+  );
+}
 
 export default function App() {
   const [state, dispatch] = usePickerState();
   const gridRef = useRef<NodeGridHandle>(null);
-  const [panelOpen, setPanelOpen] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
-  const [showFlash, setShowFlash] = useState(false);
-  const [result, setResult] = useState<{ label: string } | null>(null);
+  const [result, setResult] = useState<string | null>(null);
+  const { lang, options, history } = state;
+  const T = (key: TrKey) => tr(key, lang);
+  const canBreach = options.length >= 2;
+  const status: TrKey = isAnimating ? 'scanning' : !canBreach ? 'noTargets' : result !== null ? 'locked' : 'ready';
 
   const handleBreach = () => {
-    if (isAnimating || state.options.length < 2) return;
+    if (isAnimating || !canBreach) return;
     setIsAnimating(true);
     setResult(null);
     gridRef.current?.startBreach();
   };
 
-  const handleBreachComplete = useCallback((winnerId: string) => {
-    const winner = state.options.find(o => o.id === winnerId);
-    if (!winner) return;
-
-    setShowFlash(true);
-    setTimeout(() => setShowFlash(false), 300);
-
+  const handleBreachComplete = (winnerId: string) => {
+    const winner = options.find(o => o.id === winnerId);
     setTimeout(() => {
-      setResult({ label: winner.label });
+      setIsAnimating(false);
+      if (!winner) return;
+      setResult(winner.label);
       dispatch({
         type: 'PICK_COMPLETE',
         label: winner.label,
         removeId: state.removeAfterPick ? winnerId : undefined,
       });
-      setIsAnimating(false);
-    }, 600);
-  }, [state.options, state.removeAfterPick, dispatch]);
+    }, RESULT_HOLD_MS);
+  };
 
-  const dismissResult = () => setResult(null);
+  // Esc dismisses the result; Space fires when no control has focus.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setResult(null);
+      else if (e.key === ' ' && document.activeElement === document.body) {
+        e.preventDefault();
+        handleBreach();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   return (
-    <>
-      <CyberBackground />
-      <div className="noise-overlay" />
-
-      {/* Cockpit viewport frame */}
-      <div className="cockpit-frame" aria-hidden="true">
-        <div className="cockpit-corner cockpit-tl" />
-        <div className="cockpit-corner cockpit-tr" />
-        <div className="cockpit-corner cockpit-bl" />
-        <div className="cockpit-corner cockpit-br" />
-        <div className="cockpit-scan" />
-        <div className="cockpit-readout cockpit-readout-tl">SYS.NAV // 07.7<br/>LAT 25.033°N<br/>LNG 121.565°E</div>
-        <div className="cockpit-readout cockpit-readout-br">HULL 98.2%<br/>PWR ████░ 82%<br/>NET UPLINK OK</div>
-      </div>
-
-      <div className="top-bar">
-        <div className="top-bar-left">
-          <button className="btn-icon" onClick={() => setPanelOpen(true)} aria-label="Settings">
-            ☰
+    <div className="console" lang={lang === 'zh' ? 'zh-Hant' : 'en'}>
+      {/* ——— Top strip ——— */}
+      <header className="plate top">
+        {/* The site name is the page's h1; the nameplate shows the user's own title for this draw */}
+        <h1 className="brand">
+          <img src="/favicon.svg" width="24" height="24" alt="" />
+          <b>天選號</b>
+          <span>TIANXUAN</span>
+        </h1>
+        <h2 className="nameplate screen" style={tone('yellow')}>
+          <GlitchText text={state.title || T('defaultTitle')} />
+        </h2>
+        <div className="top-right">
+          <ul className="lamps" aria-hidden="true">
+            <li style={tone('green')} data-on={status === 'ready' || undefined}>RDY</li>
+            <li style={tone('magenta')} data-on={isAnimating || undefined} data-blink>SCAN</li>
+            <li style={tone('yellow')} data-on={result !== null || undefined}>LOCK</li>
+          </ul>
+          <Clock />
+          <button className="key" onClick={() => dispatch({ type: 'TOGGLE_LANG' })} aria-label={T('switchLang')}>
+            {lang === 'zh' ? 'EN' : '中'}
           </button>
         </div>
-        <div className="top-bar-title">
-          <GlitchText text={state.title || tr('defaultTitle', state.lang)} />
-        </div>
-        <div className="top-bar-right">
-          <button className="btn-icon" onClick={() => dispatch({ type: 'TOGGLE_LANG' })}>
-            {state.lang === 'zh' ? 'EN' : '中'}
-          </button>
-        </div>
-      </div>
+      </header>
 
-      {/* Left HUD sidebar decoration */}
-      <div className="hud-side hud-side-left" aria-hidden="true">
-        <div className="hud-block">
-          <div className="hud-label">NET//LINK</div>
-          <div className="hud-bar"><div className="hud-bar-fill" style={{ width: '72%' }} /></div>
-          <div className="hud-bar"><div className="hud-bar-fill hud-bar-magenta" style={{ width: '45%' }} /></div>
-          <div className="hud-bar"><div className="hud-bar-fill hud-bar-yellow" style={{ width: '88%' }} /></div>
-        </div>
-        <div className="hud-block">
-          <div className="hud-label">BREACH.SYS</div>
-          <div className="hud-data">v2.077</div>
-          <div className="hud-data">PORT: 443</div>
-          <div className="hud-data">PROTO: TLS</div>
-        </div>
-        <div className="hud-block">
-          <div className="hud-label">ENTROPY</div>
-          <div className="hud-waveform" />
-        </div>
-        <div className="hud-vert-line" />
-      </div>
+      {/* ——— Main viewport ——— */}
+      <main className="plate viewport">
+        <div className="glass">
+          <CyberBackground />
+          <div className="view-tag view-tl" aria-hidden="true">VIEW-01 // TARGET ARRAY</div>
+          <div className="view-tag view-tr" aria-hidden="true"><i className="rec" />LIVE</div>
+          <div className="view-tag view-bl" aria-hidden="true">LAT 25.033°N<br />LNG 121.565°E</div>
+          <div className="view-tag view-br" aria-hidden="true">{pad2(options.length)} NODES // {pad2(history.length)} RUNS</div>
 
-      {/* Right HUD sidebar decoration */}
-      <div className="hud-side hud-side-right" aria-hidden="true">
-        <div className="hud-block">
-          <div className="hud-label">TGTPOOL</div>
-          <div className="hud-data hud-data-cyan">{state.options.length} LOADED</div>
-          <div className="hud-data">{state.removeAfterPick ? 'MODE:ELIM' : 'MODE:KEEP'}</div>
-        </div>
-        <div className="hud-block">
-          <div className="hud-label">EXECLOG</div>
-          {state.history.slice(0, 4).map((h, i) => (
-            <div className="hud-data hud-data-dim" key={i}>{`> ${h.label.slice(0, 8)}`}</div>
-          ))}
-          {state.history.length === 0 && <div className="hud-data hud-data-dim">{'> --'}</div>}
-        </div>
-        <div className="hud-block">
-          <div className="hud-label">SIGNAL</div>
-          <div className="hud-waveform hud-waveform-alt" />
-        </div>
-        <div className="hud-vert-line" />
-      </div>
+          {canBreach ? (
+            <NodeGrid ref={gridRef} options={options} onBreachComplete={handleBreachComplete} />
+          ) : (
+            <div className="empty-state">
+              <div className="empty-hex" aria-hidden="true">{options.length}/2</div>
+              <p className="empty-msg">{T(options.length ? 'oneOptionNeeded' : 'noOptions')}</p>
+              <p className="empty-hint">{T('emptyHint')}</p>
+              <button className="key key-yellow" onClick={() => document.getElementById('picker-new-option')?.focus()}>
+                + {T('addOption')}
+              </button>
+            </div>
+          )}
 
-      <div className="main-area">
-        {state.options.length < 2 ? (
-          <div className="no-options-msg">{tr('oneOptionNeeded', state.lang)}</div>
-        ) : (
-          <NodeGrid
-            ref={gridRef}
-            options={state.options}
-            onBreachComplete={handleBreachComplete}
-            disabled={isAnimating}
-          />
-        )}
+          {result !== null && (
+            <div className="result" role="dialog" aria-modal="true" aria-label={T('breachComplete')} onClick={() => setResult(null)}>
+              <div className="result-label"><GlitchText text={T('breachComplete')} /></div>
+              <div className="result-name" data-text={result}><GlitchText text={result} /></div>
+              {history[0] && (
+                <div className="result-meta">RUN {pad2(history.length)} <i /> {formatTime(history[0].timestamp)}</div>
+              )}
+              <div className="result-actions">
+                {canBreach && (
+                  <button className="key key-yellow" autoFocus onClick={handleBreach}>{T('again')}</button>
+                )}
+                {/* no handler needed: the click bubbles to the overlay, which closes it */}
+                <button className="key" autoFocus={!canBreach}>{T('dismiss')}</button>
+              </div>
+            </div>
+          )}
+        </div>
+      </main>
+
+      {/* ——— Launch deck ——— */}
+      <section className="plate deck">
+        <dl className="lcd screen" style={tone('amber')}>
+          <div><dt>{T('status')}</dt><dd data-status={status}>{T(status)}</dd></div>
+          <div><dt>{T('last')}</dt><dd>{history[0]?.label ?? '—'}</dd></div>
+        </dl>
+
+        <div className="launch-wrap">
+          <div className="launch-bay">
+            <button className="launch" onClick={handleBreach} disabled={isAnimating || !canBreach}>
+              {T('initiate')}
+            </button>
+          </div>
+          <kbd className="kbd-hint" aria-hidden="true">SPACE</kbd>
+        </div>
 
         <button
-          className="breach-btn"
-          onClick={handleBreach}
-          disabled={isAnimating || state.options.length < 2}
+          className="switch"
+          role="switch"
+          aria-checked={state.removeAfterPick}
+          disabled={isAnimating}
+          onClick={() => dispatch({ type: 'TOGGLE_REMOVE_AFTER_PICK' })}
         >
-          {tr('initiate', state.lang)}
+          <span className="switch-label">{T('removeAfterPick')}</span>
+          <span className="switch-row">
+            <i data-mode="keep">KEEP</i>
+            <span className="switch-track"><span className="switch-knob" /></span>
+            <i data-mode="elim">ELIM</i>
+          </span>
         </button>
-      </div>
+      </section>
 
-      {showFlash && <div className="screen-flash" />}
+      {/* ——— M-01 Manifest ——— */}
+      <section className="plate mod mod-manifest" style={tone('cyan')}>
+        <ModHead code="M-01" title={T('manifest')}>
+          <span className="mod-count">{pad2(options.length)}<small>/200</small></span>
+        </ModHead>
+        <Manifest state={state} dispatch={dispatch} disabled={isAnimating} />
+      </section>
 
-      {result && (
-        <div className="result-overlay" onClick={dismissResult}>
-          <div className="result-overlay-label">
-            <GlitchText text={tr('breachComplete', state.lang)} />
+      <aside className="col-right">
+        {/* ——— M-02 Exec log ——— */}
+        <section className="plate mod mod-log" style={tone('magenta')}>
+          <ModHead code="M-02" title={T('history')}>
+            <button className="key key-sm" onClick={() => dispatch({ type: 'CLEAR_HISTORY' })} disabled={!history.length}>
+              {T('clearHistory')}
+            </button>
+          </ModHead>
+          <ol className="log screen">
+            {history.length === 0 && <li className="list-empty">— {T('noHistory')} —</li>}
+            {history.map((h, i) => (
+              <li key={h.timestamp + '-' + i} className="log-item">
+                <span className="log-n">{pad2(history.length - i)}</span>
+                <span className="log-label">{h.label}</span>
+                <time>{formatTime(h.timestamp)}</time>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {/* ——— M-03 Systems: real odds, run count, live CSPRNG samples ——— */}
+        <section className="plate mod" style={tone('green')}>
+          <ModHead code="M-03" title={T('systems')} />
+          <div className="sys screen">
+            <div className="sys-row">
+              <span>{T('odds')}</span>
+              <b>{canBreach ? `1 : ${options.length}` : '— : —'}</b>
+              <em>{canBreach ? (100 / options.length).toFixed(1) + '%' : ''}</em>
+            </div>
+            <div className="meter" style={{ '--v': canBreach ? 100 / options.length : 0 } as CSSProperties} />
+            <div className="sys-row">
+              <span>{T('runs')}</span>
+              <b>{pad2(history.length)}</b>
+            </div>
+            <div className="sys-row"><span>CSPRNG</span></div>
+            <EntropyFeed />
           </div>
-          <div className="result-overlay-name" data-text={result.label}>
-            <GlitchText text={result.label} />
-          </div>
-          <button className="result-dismiss-btn" onClick={dismissResult}>
-            {tr('dismiss', state.lang)}
-          </button>
-        </div>
-      )}
+        </section>
 
-      {panelOpen && (
-        <OptionEditor state={state} dispatch={dispatch} onClose={() => setPanelOpen(false)} />
-      )}
-
-      <div className="hud-status">
-        {state.options.length} NODES // {state.history.length} RUNS
-      </div>
-
-      <footer className="site-footer">
-        <p>Designed &amp; Built by Jonas Chen</p>
-        <p className="site-footer-copy">&copy; {new Date().getFullYear()} &bull; All rights reserved.</p>
-      </footer>
-    </>
+        <footer className="maker">
+          <p>Designed &amp; Built by Jonas Chen</p>
+          <p>&copy; {new Date().getFullYear()} &bull; All rights reserved.</p>
+        </footer>
+      </aside>
+    </div>
   );
 }
