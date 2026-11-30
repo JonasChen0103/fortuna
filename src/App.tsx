@@ -78,7 +78,7 @@ export default function App() {
         <h1 className="brand">
           <img src="/favicon.svg" width="24" height="24" alt="" />
           <b>天選號</b>
-          <span>TIANXUAN</span>
+          <span>FORTUNA</span>
         </h1>
         <h2 className="nameplate screen" style={tone('yellow')}>
           <GlitchText text={state.title || T('defaultTitle')} />

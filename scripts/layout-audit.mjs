@@ -8,7 +8,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-const outDir = join(tmpdir(), 'cyberpunk-picker-layout-audit');
+const outDir = join(tmpdir(), 'fortuna-layout-audit');
 mkdirSync(outDir, { recursive: true });
 const WIDTHS = (process.argv[2] ?? '320,360,390,430,600,768,1024,1099,1100,1150,1180,1220,1280,1366,1440,1536,1920').split(',').map(Number);
 const URL_ = process.env.AUDIT_URL ?? 'http://localhost:5173/';
